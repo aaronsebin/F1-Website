@@ -7,28 +7,96 @@ from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_POST
 from django.core.paginator import Paginator
 from datetime import date
-from .models import Driver, RaceNote, UserProfile, Race
+from .models import Driver, RaceNote, UserProfile, Race, RaceResult
 from .forms import RaceNoteForm, UserProfileForm, UserUpdateForm
-
+from django.db.models import Sum, Count
+from django.utils import timezone
 
 # ============================= HOME =============================
 
 def home(request):
 
+    current_season = timezone.localdate().year
+
+    # Active drivers
     active_drivers = Driver.objects.filter(is_active=True)
 
+    # Current season races
+    season_races = Race.objects.filter(season=current_season)
+
+    # Find the next upcoming race
+    next_race = (
+        season_races
+        .filter(
+            race_date__gte=timezone.now(),
+            status="UPCOMING"
+        )
+        .order_by("race_date")
+        .first()
+    )
+
+    # Top five drivers by championship points
+    championship_standings = list(
+        active_drivers.order_by("-points", "name", "surname")[:5]
+    )
+
+    # Calculate performance bar percentages
+    highest_points = max(
+        (driver.points for driver in championship_standings),
+        default=0
+    )
+
+    for position, driver in enumerate(championship_standings, start=1):
+        driver.position = position
+
+        if highest_points > 0:
+            driver.bar_pct = (
+                driver.points / highest_points
+            ) * 100
+        else:
+            driver.bar_pct = 0
+
+    # Current championship leader
+    driver_spotlight = (
+        active_drivers
+        .order_by("-points", "name", "surname")
+        .first()
+    )
+
+    # Latest completed race with recorded results
+    latest_race = (
+        Race.objects
+        .filter(
+            season=current_season,
+            status="COMPLETED",
+            results__isnull=False
+        )
+        .order_by("-race_date")
+        .prefetch_related("results__driver")
+        .distinct()
+        .first()
+    )
+
+    # Get the top three finishers
+    if latest_race:
+        latest_race.top_results = list(
+            latest_race.results
+            .select_related("driver")
+            .order_by("position")[:3]
+        )
+
     context = {
-        "season": date.today().year,
+        "season": current_season,
         "driver_count": active_drivers.count(),
         "team_count": active_drivers.values("team").distinct().count(),
-        "race_count": "—",
-        "next_race": None,
-        "championship_standings": [],
-        "latest_race": None,
+        "race_count": season_races.count(),
+        "next_race": next_race,
+        "championship_standings": championship_standings,
+        "driver_spotlight": driver_spotlight,
+        "latest_race": latest_race,
     }
 
     return render(request, "index.html", context)
-
 
 # ============================= DRIVERS =============================
 
@@ -242,7 +310,61 @@ def races(request):
 
 # ============================= STANDINGS =============================
 def standings(request):
-    return render(request, 'pages/standings.html')
+    # Drivers' Championship
+    drivers = list(
+        Driver.objects.filter(is_active=True)
+        .order_by("-points", "name", "surname")
+    )
+
+    highest_driver_points = max(
+        (driver.points for driver in drivers),
+        default=0
+    )
+
+    for position, driver in enumerate(drivers, start=1):
+        driver.position = position
+
+        if highest_driver_points > 0:
+            driver.bar_pct = (
+                driver.points / highest_driver_points
+            ) * 100
+        else:
+            driver.bar_pct = 0
+
+    # Constructors' Championship
+    constructors = list(
+        Driver.objects.filter(is_active=True)
+        .values("team")
+        .annotate(
+            points=Sum("points"),
+            driver_count=Count("id")
+        )
+        .order_by("-points", "team")
+    )
+
+    highest_team_points = max(
+        (team["points"] or 0 for team in constructors),
+        default=0
+    )
+
+    for position, team in enumerate(constructors, start=1):
+        team["position"] = position
+
+        if highest_team_points > 0:
+            team["bar_pct"] = (
+                (team["points"] or 0) / highest_team_points
+            ) * 100
+        else:
+            team["bar_pct"] = 0
+
+    context = {
+        "drivers": drivers,
+        "constructors": constructors,
+        "driver_count": len(drivers),
+        "constructor_count": len(constructors),
+    }
+
+    return render(request, "pages/standings.html", context)
 
 # ============================= ANALYTICS =============================
 def analytics(request):

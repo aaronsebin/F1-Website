@@ -6,8 +6,6 @@ F1 Racing & Analytics
 
 {% block content %}
 
-    <main>
-
         <!-- ================= HERO SECTION ================= -->
 
         <section class="hero">
@@ -127,8 +125,8 @@ F1 Racing & Analytics
 
 
         <!-- ================= NEXT RACE ================= -->
-
-        <section class="section">
+        
+        <section class = "section">
 
             <div class="section-heading">
                 <div>
@@ -136,42 +134,40 @@ F1 Racing & Analytics
                     <h2>Next Race</h2>
                 </div>
 
-                <a href="pages/races.html" class="view-link">
+                <a href="{% url 'races' %}" class="view-link">
                     View Calendar →
                 </a>
             </div>
 
-
             <div class="race-card">
 
                 {% if next_race %}
+
                     <div class="race-info">
 
                         <p class="race-round">
-                            ROUND {{ next_race.round|default:"—" }}
+                            ROUND {{ next_race.round }}
                         </p>
 
                         <h3 class="race-name">
-                            {{ next_race.raceName|default:"Upcoming Grand Prix" }}
+                            {{ next_race.race_name }}
                         </h3>
 
                         <p class="circuit">
-                            {{ next_race.circuit.circuitName|default:"Circuit details unavailable" }}
-                            • {{ next_race.circuit.city|default:"" }}
-                            {% if next_race.circuit.country %}
-                                , {{ next_race.circuit.country }}
-                            {% endif %}
+                            {{ next_race.circuit }} • {{ next_race.country }}
                         </p>
 
                         <p class="race-status">
                             <span class="status-dot"></span>
-                            UPCOMING · {{ next_race.display_date }}
+                            UPCOMING · {{ next_race.race_date|date:"d M Y, H:i" }}
                         </p>
 
                     </div>
 
                     <div class="race-countdown">
-                        <p>Race date: {{ next_race.display_date }}</p>
+                        <p>
+                            Race date: {{ next_race.race_date|date:"d M Y" }}
+                        </p>
                     </div>
 
                     <div class="race-meta">
@@ -181,18 +177,20 @@ F1 Racing & Analytics
                     </div>
 
                 {% else %}
+
                     <div class="race-info">
                         <h3>No upcoming race found</h3>
+
                         <p class="circuit">
-                            Race calendar information will be available here soon.
+                            There are currently no upcoming races in the database.
                         </p>
                     </div>
+
                 {% endif %}
 
             </div>
 
         </section>
-
 
         <!-- ================= F1 OVERVIEW ================= -->
 
@@ -204,29 +202,28 @@ F1 Racing & Analytics
                     <h2>F1 Overview</h2>
                 </div>
             </div>
-
-
+            
             <div class="stats-grid">
 
                 <div class="stat-card" data-stat="drivers">
                     <p class="stat-index">01</p>
-                    <span class="stat-number" data-value="20">0</span>
+                    <span class="stat-number">{{ driver_count }}</span>
                     <span class="stat-title">Drivers</span>
                     <span class="stat-sub">ACTIVE GRID</span>
                 </div>
 
                 <div class="stat-card" data-stat="teams">
                     <p class="stat-index">02</p>
-                    <span class="stat-number" data-value="10">0</span>
+                    <span class="stat-number">{{ team_count }}</span>
                     <span class="stat-title">Teams</span>
                     <span class="stat-sub">CONSTRUCTORS</span>
                 </div>
 
                 <div class="stat-card" data-stat="races">
                     <p class="stat-index">03</p>
-                    <span class="stat-number" data-value="24">0</span>
+                    <span class="stat-number">{{ race_count }}</span>
                     <span class="stat-title">Races</span>
-                    <span class="stat-sub">2026 CALENDAR</span>
+                    <span class="stat-sub">{{ season }} CALENDAR</span>
                 </div>
 
                 <div class="stat-card" data-stat="datapoints">
@@ -239,8 +236,6 @@ F1 Racing & Analytics
             </div>
 
         </section>
-
-
 
         <!-- ================= CHAMPIONSHIP PULSE ================= -->
 
@@ -258,32 +253,36 @@ F1 Racing & Analytics
             </div>
 
             <div class="pulse-list">
-
+                
                 {% for driver in championship_standings %}
 
-                <div class="pulse-row" data-driver-id="{{ driver.driverId }}">
+                <div class="pulse-row">
 
                     <span class="pulse-pos">
-                        {{ driver.display_position }}
+                        {{ driver.position|stringformat:"02d" }}
                     </span>
 
                     <div class="pulse-driver">
+
                         <span class="pulse-name">
-                            {{ driver.driver.name }} {{ driver.driver.surname }}
+                            {{ driver.name }} {{ driver.surname }}
+
                             <span class="team">
-                                {{ driver.team.teamName }}
+                                {{ driver.team }}
                             </span>
                         </span>
 
                         <div class="pulse-bar-track">
                             <div class="pulse-bar-fill"
-                                style="--pct: {{ driver.bar_pct }}%">
+                                style="--pct: {{ driver.bar_pct }}%;">
                             </div>
                         </div>
+
                     </div>
 
                     <span class="pulse-points">
-                        {{ driver.points|default:0 }}<span class="unit">PTS</span>
+                        {{ driver.points|floatformat:"-1" }}
+                        <span class="unit">PTS</span>
                     </span>
 
                 </div>
@@ -291,7 +290,7 @@ F1 Racing & Analytics
                 {% empty %}
 
                 <p class="pulse-empty">
-                    Championship standings will be displayed once local data is available.
+                    No driver standings available yet.
                 </p>
 
                 {% endfor %}
@@ -300,8 +299,6 @@ F1 Racing & Analytics
 
         </section>
 
-
-
         <!-- ================= SPOTLIGHT + LATEST RESULT ================= -->
 
         <section class="section">
@@ -309,33 +306,52 @@ F1 Racing & Analytics
             <div class="spotlight-grid">
 
                 <!-- Driver spotlight -->
-                <div class="panel spotlight-driver" data-driver-id="">
+                
+                <div class="panel spotlight-driver">
 
                     <p class="panel-label">DRIVER SPOTLIGHT</p>
 
-                    <span class="driver-name">Driver Name</span>
-                    <span class="driver-team">Team Name</span>
+                    {% if driver_spotlight %}
 
-                    <div class="spotlight-stats">
-                        <div class="figure">
-                            <span class="figure-value">284</span>
-                            <span class="figure-label">POINTS</span>
-                        </div>
-                        <div class="figure">
-                            <span class="figure-value">5</span>
-                            <span class="figure-label">WINS</span>
-                        </div>
-                        <div class="figure">
-                            <span class="figure-value">9</span>
-                            <span class="figure-label">PODIUMS</span>
-                        </div>
-                    </div>
+                        <span class="driver-name">
+                            {{ driver_spotlight.name }} {{ driver_spotlight.surname }}
+                        </span>
 
-                    <a href="pages/drivers.html" class="panel-link">
-                        VIEW PROFILE →
+                        <span class="driver-team">
+                            {{ driver_spotlight.team }}
+                        </span>
+
+                        <div class="spotlight-stats">
+
+                            <div class="figure">
+                                <span class="figure-value">
+                                    {{ driver_spotlight.points|floatformat:"-1" }}
+                                </span>
+                                <span class="figure-label">POINTS</span>
+                            </div>
+
+                            <div class="figure">
+                                <span class="figure-value">
+                                    #{{ driver_spotlight.number|default:"—" }}
+                                </span>
+                                <span class="figure-label">CAR NUMBER</span>
+                            </div>
+
+                        </div>
+
+                    {% else %}
+
+                        <span class="driver-name">No driver available</span>
+                        <span class="driver-team">Driver data will appear here.</span>
+
+                    {% endif %}
+
+                    <a href="{% url 'drivers' %}" class="panel-link">
+                        VIEW DRIVERS →
                     </a>
 
                 </div>
+
 
 
                 <!-- Latest race result -->
@@ -345,11 +361,11 @@ F1 Racing & Analytics
 
                     {% if latest_race %}
                         <h3 class="result-race-name">
-                            {{ latest_race.raceName|default:"Latest Grand Prix" }}
+                            {{ latest_race.race_name|default:"Latest Grand Prix" }}
                         </h3>
 
                         <div class="result-list">
-                            {% for result in latest_race.results|slice:":3" %}
+                            {% for result in latest_race.top_results %}
                                 <div class="result-row">
                                     <span class="pos">P{{ result.position }}</span>
                                     <span class="name">
@@ -434,12 +450,4 @@ F1 Racing & Analytics
 
         </section>
 
-    </main>
-
-
 {% endblock %}
-
-    <script src="js/main.js"></script>
-
-</body>
-</html>

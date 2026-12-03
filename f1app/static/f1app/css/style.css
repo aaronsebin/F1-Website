@@ -687,13 +687,14 @@ input:focus-visible {
 
 .pulse-bar-fill {
     height: 100%;
-    background: var(--accent);
     width: var(--pct, 0%);
+    background: #b3b3b8;
 }
 
-.pulse-row:nth-child(2) .pulse-bar-fill { background: #b3b3b8; }
-.pulse-row:nth-child(3) .pulse-bar-fill { background: #7a7a80; }
-.pulse-row:nth-child(4) .pulse-bar-fill { background: var(--text-dim); }
+/* Championship leader */
+.pulse-row:first-child .pulse-bar-fill {
+    background: var(--accent);
+}
 
 .pulse-points {
     font-family: var(--font-mono);

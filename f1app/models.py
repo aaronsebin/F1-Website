@@ -116,3 +116,33 @@ class Race(models.Model):
 
     def __str__(self):
         return f"{self.race_name} ({self.season})"
+
+
+# ============================= RACE RESULTS =============================
+
+class RaceResult(models.Model):
+
+    race = models.ForeignKey(
+        Race,
+        on_delete=models.CASCADE,
+        related_name="results"
+    )
+
+    driver = models.ForeignKey(
+        Driver,
+        on_delete=models.CASCADE,
+        related_name="race_results"
+    )
+
+    position = models.PositiveSmallIntegerField()
+
+    points = models.FloatField(default=0)
+
+    fastest_lap = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["position"]
+        unique_together = ("race", "driver")
+
+    def __str__(self):
+        return f"{self.driver} - P{self.position} ({self.race})"

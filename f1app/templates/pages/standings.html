@@ -1,0 +1,198 @@
+
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Standings | F1 Racing & Analytics{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'f1app/css/standings.css' %}">
+{% endblock %}
+
+{% block content %}
+
+<!-- PAGE HERO -->
+<section class="standings-hero">
+    <div class="standings-hero-content">
+        <span class="standings-label">CHAMPIONSHIP / DATA</span>
+
+        <h1>CHAMPIONSHIP <span>STANDINGS</span></h1>
+
+        <p>
+            Track driver and constructor performance throughout
+            the championship.
+        </p>
+    </div>
+
+    <div class="standings-hero-stats">
+        <div class="hero-stat">
+            <span class="hero-stat-value">{{ driver_count }}</span>
+            <span class="hero-stat-label">DRIVERS</span>
+        </div>
+
+        <div class="hero-stat">
+            <span class="hero-stat-value">{{ constructor_count }}</span>
+            <span class="hero-stat-label">CONSTRUCTORS</span>
+        </div>
+    </div>
+</section>
+
+
+<!-- DRIVERS CHAMPIONSHIP -->
+<section class="standings-section">
+
+    <div class="standings-section-heading">
+        <div>
+            <span class="section-label">01 / DRIVER RANKINGS</span>
+            <h2>Drivers' Championship</h2>
+        </div>
+
+        <span class="standings-count">
+            {{ driver_count }} DRIVERS
+        </span>
+    </div>
+
+    <div class="standings-table-wrapper">
+
+        <table class="standings-table">
+
+            <thead>
+                <tr>
+                    <th>POS</th>
+                    <th>DRIVER</th>
+                    <th>TEAM</th>
+                    <th>POINTS</th>
+                    <th>PERFORMANCE</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for driver in drivers %}
+                <tr>
+                    <td>
+                        <span class="position-number">
+                            {{ driver.position|stringformat:"02d" }}
+                        </span>
+                    </td>
+
+                    <td>
+                        <div class="driver-cell">
+                            <span class="driver-number">
+                                {% if driver.number %}
+                                    {{ driver.number }}
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </span>
+
+                            <div class="driver-name">
+                                <strong>
+                                    {{ driver.name }} {{ driver.surname }}
+                                </strong>
+                                <span>{{ driver.nationality }}</span>
+                            </div>
+                        </div>
+                    </td>
+
+                    <td>
+                        <span class="team-name">{{ driver.team }}</span>
+                    </td>
+
+                    <td>
+                        <span class="points-value">
+                            {{ driver.points|floatformat:"-1" }}
+                        </span>
+                    </td>
+
+                    <td>
+                        <div class="performance-track">
+                            <div
+                                class="performance-fill"
+                                style="width: {{ driver.bar_pct }}%;">
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="empty-message">
+                        No driver data available.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+
+        </table>
+
+    </div>
+</section>
+
+
+<!-- CONSTRUCTORS CHAMPIONSHIP -->
+<section class="standings-section constructors-section">
+
+    <div class="standings-section-heading">
+        <div>
+            <span class="section-label">02 / TEAM RANKINGS</span>
+            <h2>Constructors' Championship</h2>
+        </div>
+
+        <span class="standings-count">
+            {{ constructor_count }} TEAMS
+        </span>
+    </div>
+
+    <div class="constructor-grid">
+
+        {% for team in constructors %}
+        <article class="constructor-card">
+
+            <div class="constructor-card-top">
+                <span class="constructor-position">
+                    {{ team.position|stringformat:"02d" }}
+                </span>
+
+                <span class="constructor-drivers">
+                    {{ team.driver_count }} DRIVERS
+                </span>
+            </div>
+
+            <h3>{{ team.team }}</h3>
+
+            <div class="constructor-points">
+                <span class="constructor-points-value">
+                    {{ team.points|floatformat:"-1" }}
+                </span>
+                <span class="constructor-points-label">POINTS</span>
+            </div>
+
+            <div class="constructor-performance-track">
+                <div
+                    class="constructor-performance-fill"
+                    style="width: {{ team.bar_pct }}%;">
+                </div>
+            </div>
+
+        </article>
+
+        {% empty %}
+        <p class="empty-message">
+            No constructor data available.
+        </p>
+        {% endfor %}
+
+    </div>
+</section>
+
+
+<!-- INFORMATION -->
+<section class="standings-note">
+    <span class="note-indicator"></span>
+    <p>
+        Standings are calculated using the points stored in the
+        website's driver database. Constructor points are the
+        combined points of each team's active drivers.
+    </p>
+</section>
+
+{% endblock %}
