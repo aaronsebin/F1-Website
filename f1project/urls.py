@@ -20,6 +20,14 @@ from f1app.views import (
     race_note_delete,
     profile_view,
     remove_profile_image,
+    analytics_seasons,
+    analytics_meetings,
+    analytics_sessions,
+    analytics_drivers,
+    analytics_telemetry,
+    analytics_track_location,
+    analytics_lap_performance,
+    analytics_tyre_stints,
 )
 
 
@@ -50,7 +58,52 @@ urlpatterns = [
         'profile/remove-image/',
         remove_profile_image,
         name='remove_profile_image'
-),
+    ),
+    
+    # Analytics API endpoints
+    path(
+        'analytics/api/seasons/',
+        analytics_seasons,
+        name='analytics_seasons'
+    ),
+    path(
+        'analytics/api/meetings/',
+        analytics_meetings,
+        name='analytics_meetings'
+    ),
+    path(
+        'analytics/api/sessions/',
+        analytics_sessions,
+        name='analytics_sessions'
+    ),
+    path(
+        'analytics/api/drivers/',
+        analytics_drivers,
+        name='analytics_drivers'
+    ),
+    
+    path(
+        'analytics/api/telemetry/',
+        analytics_telemetry,
+        name='analytics_telemetry'
+    ),
+    
+    path(
+        'analytics/api/track-location/',
+        analytics_track_location,
+        name='analytics_track_location'
+    ),
+    
+    path(
+        'analytics/api/lap-performance/',
+        analytics_lap_performance,
+        name='analytics_lap_performance'
+    ),
+    path(
+        'analytics/api/tyre-stints/',
+        analytics_tyre_stints,
+        name='analytics_tyre_stints'
+    ),
 ]
 
 if settings.DEBUG:

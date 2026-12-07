@@ -4,13 +4,16 @@ from django.contrib.auth.models import User
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_GET
 from django.core.paginator import Paginator
-from datetime import date
+from datetime import date, timedelta
 from .models import Driver, RaceNote, UserProfile, Race, RaceResult
 from .forms import RaceNoteForm, UserProfileForm, UserUpdateForm
 from django.db.models import Sum, Count
 from django.utils import timezone
+from django.http import JsonResponse
+from .openf1 import openf1_get
+from django.utils.dateparse import parse_datetime
 
 # ============================= HOME =============================
 
@@ -279,9 +282,10 @@ def team_detail(request, slug):
 def races(request):
 
     available_seasons = list(
-        Race.objects.order_by("-season")
+        Race.objects.order_by()
         .values_list("season", flat=True)
         .distinct()
+        .order_by("-season")
     )
 
     selected_season = request.GET.get("season", "2026")
@@ -366,11 +370,484 @@ def standings(request):
 
     return render(request, "pages/standings.html", context)
 
-# ============================= ANALYTICS =============================
-def analytics(request):
-    return render(request, 'pages/analytics.html')
 
-# ============================= LOGIN =============================
+# ============================= ANALYTICS =============================
+
+def analytics(request):
+    return render(request, "pages/analytics.html")
+
+
+# ============================= OPENF1 API =============================
+
+@require_GET
+def analytics_seasons(request):
+
+    current_year = timezone.localdate().year
+
+    seasons = list(
+        range(current_year, 2022, -1)
+    )
+
+    return JsonResponse({
+        "seasons": seasons
+    })
+
+
+@require_GET
+def analytics_meetings(request):
+
+    year = request.GET.get("year")
+
+    try:
+        year = int(year)
+
+        if year < 2023 or year > timezone.localdate().year:
+            raise ValueError
+
+        meetings = openf1_get(
+            "meetings",
+            {"year": year}
+        )
+
+        meetings.sort(
+            key=lambda meeting: meeting.get("date_start") or ""
+        )
+
+        return JsonResponse({
+            "meetings": [
+                {
+                    "meeting_key": meeting["meeting_key"],
+                    "meeting_name": meeting["meeting_name"],
+                    "country_name": meeting.get("country_name", ""),
+                    "location": meeting.get("location", "")
+                }
+                for meeting in meetings
+            ]
+        })
+
+    except (ValueError, TypeError):
+        return JsonResponse(
+            {"error": "Invalid season selected."},
+            status=400
+        )
+
+    except Exception:
+        return JsonResponse(
+            {"error": "Unable to retrieve Grand Prix data from OpenF1."},
+            status=502
+        )
+
+
+@require_GET
+def analytics_sessions(request):
+
+    meeting_key = request.GET.get("meeting_key")
+
+    try:
+        meeting_key = int(meeting_key)
+
+        sessions = openf1_get(
+            "sessions",
+            {"meeting_key": meeting_key}
+        )
+
+        sessions.sort(
+            key=lambda session: session.get("date_start") or ""
+        )
+
+        return JsonResponse({
+            "sessions": [
+                {
+                    "session_key": session["session_key"],
+                    "session_name": session["session_name"],
+                    "session_type": session.get("session_type", ""),
+                    "date_start": session.get("date_start", "")
+                }
+                for session in sessions
+            ]
+        })
+
+    except (ValueError, TypeError):
+        return JsonResponse(
+            {"error": "Invalid Grand Prix selected."},
+            status=400
+        )
+
+    except Exception:
+        return JsonResponse(
+            {"error": "Unable to retrieve session data from OpenF1."},
+            status=502
+        )
+
+
+@require_GET
+def analytics_drivers(request):
+
+    session_key = request.GET.get("session_key")
+
+    try:
+        session_key = int(session_key)
+
+        drivers = openf1_get(
+            "drivers",
+            {"session_key": session_key}
+        )
+
+        drivers.sort(
+            key=lambda driver: driver.get("driver_number", 0)
+        )
+
+        return JsonResponse({
+            "drivers": [
+                {
+                    "driver_number": driver["driver_number"],
+                    "full_name": driver.get("full_name", ""),
+                    "name_acronym": driver.get("name_acronym", ""),
+                    "team_name": driver.get("team_name", ""),
+                    "team_colour": driver.get("team_colour", "")
+                }
+                for driver in drivers
+            ]
+        })
+
+    except (ValueError, TypeError):
+        return JsonResponse(
+            {"error": "Invalid session selected."},
+            status=400
+        )
+
+    except Exception:
+        return JsonResponse(
+            {"error": "Unable to retrieve driver data from OpenF1."},
+            status=502
+        )
+
+
+@require_GET
+def analytics_telemetry(request):
+    session_key = request.GET.get("session_key")
+    driver_number = request.GET.get("driver_number")
+
+    try:
+        session_key = int(session_key)
+        driver_number = int(driver_number)
+
+        # Retrieve the selected driver's recorded laps.
+        laps = openf1_get("laps", {
+            "session_key": session_key,
+            "driver_number": driver_number
+        })
+
+        # Keep laps that have a recorded start time and duration.
+        valid_laps = [
+            lap for lap in laps
+            if lap.get("date_start") and lap.get("lap_duration")
+        ]
+
+        if not valid_laps:
+            return JsonResponse({
+                "error": "No completed lap data is available for this driver."
+            }, status=404)
+
+        # Select the latest completed lap.
+        latest_lap = max(
+            valid_laps,
+            key=lambda lap: lap.get("lap_number", 0)
+        )
+
+        lap_start = parse_datetime(latest_lap["date_start"])
+
+        if lap_start is None:
+            return JsonResponse({
+                "error": "The lap timestamp could not be read."
+            }, status=404)
+
+        # Fetch telemetry only for this lap, rather than the entire session.
+        # A small buffer accounts for the approximate lap start timestamp.
+        date_from = lap_start - timedelta(seconds=2)
+        date_to = (
+            lap_start
+            + timedelta(seconds=float(latest_lap["lap_duration"]))
+            + timedelta(seconds=2)
+        )
+
+        telemetry = openf1_get("car_data", {
+            "session_key": session_key,
+            "driver_number": driver_number,
+            "date>": date_from.isoformat(),
+            "date<": date_to.isoformat()
+        })
+
+        telemetry.sort(key=lambda sample: sample.get("date", ""))
+
+        if not telemetry:
+            return JsonResponse({
+                "error": "No car telemetry samples were found for this lap."
+            }, status=404)
+
+        # Use the most recent recorded sample for the metric cards.
+        latest_sample = telemetry[-1]
+
+        return JsonResponse({
+            "lap_number": latest_lap["lap_number"],
+            "lap_duration": latest_lap["lap_duration"],
+            "recorded_samples": len(telemetry),
+            "latest": {
+                "speed": latest_sample.get("speed"),
+                "rpm": latest_sample.get("rpm"),
+                "gear": latest_sample.get("n_gear"),
+                "throttle": latest_sample.get("throttle"),
+                "brake": latest_sample.get("brake"),
+                "drs": latest_sample.get("drs"),
+                "date": latest_sample.get("date")
+            },
+            "samples": [
+                {
+                    "date": sample.get("date"),
+                    "speed": sample.get("speed"),
+                    "rpm": sample.get("rpm"),
+                    "gear": sample.get("n_gear"),
+                    "throttle": sample.get("throttle"),
+                    "brake": sample.get("brake"),
+                    "drs": sample.get("drs")
+                }
+                for sample in telemetry
+            ]
+        })
+
+    except (ValueError, TypeError):
+        return JsonResponse({
+            "error": "Invalid session or driver selection."
+        }, status=400)
+
+    except Exception:
+        return JsonResponse({
+            "error": "Unable to retrieve telemetry from OpenF1."
+        }, status=502)
+
+
+@require_GET
+def analytics_track_location(request):
+    session_key = request.GET.get("session_key")
+    driver_number = request.GET.get("driver_number")
+
+    try:
+        session_key = int(session_key)
+        driver_number = int(driver_number)
+
+        # Retrieve the driver's recorded laps.
+        laps = openf1_get("laps", {
+            "session_key": session_key,
+            "driver_number": driver_number
+        })
+
+        valid_laps = [
+            lap for lap in laps
+            if lap.get("date_start") and lap.get("lap_duration")
+        ]
+
+        if not valid_laps:
+            return JsonResponse({
+                "error": "No completed lap is available for track mapping."
+            }, status=404)
+
+        # Select the same latest completed lap used by telemetry.
+        latest_lap = max(
+            valid_laps,
+            key=lambda lap: lap.get("lap_number", 0)
+        )
+
+        lap_start = parse_datetime(latest_lap["date_start"])
+
+        if lap_start is None:
+            return JsonResponse({
+                "error": "Unable to read the lap timestamp."
+            }, status=404)
+
+        lap_duration = float(latest_lap["lap_duration"])
+
+        date_from = lap_start - timedelta(seconds=2)
+        date_to = (
+            lap_start
+            + timedelta(seconds=lap_duration)
+            + timedelta(seconds=2)
+        )
+
+        # Retrieve actual recorded track coordinates.
+        locations = openf1_get("location", {
+            "session_key": session_key,
+            "driver_number": driver_number,
+            "date>": date_from.isoformat(),
+            "date<": date_to.isoformat()
+        })
+
+        # Remove records without usable coordinates.
+        valid_locations = [
+            point for point in locations
+            if point.get("x") is not None
+            and point.get("y") is not None
+        ]
+
+        valid_locations.sort(
+            key=lambda point: point.get("date", "")
+        )
+
+        if len(valid_locations) < 2:
+            return JsonResponse({
+                "error": "Not enough recorded location points are available for this lap."
+            }, status=404)
+
+        return JsonResponse({
+            "lap_number": latest_lap["lap_number"],
+            "recorded_points": len(valid_locations),
+            "points": [
+                {
+                    "x": point["x"],
+                    "y": point["y"],
+                    "date": point.get("date")
+                }
+                for point in valid_locations
+            ]
+        })
+
+    except (ValueError, TypeError):
+        return JsonResponse({
+            "error": "Invalid session or driver selection."
+        }, status=400)
+
+    except Exception:
+        return JsonResponse({
+            "error": "Unable to retrieve track location data from OpenF1."
+        }, status=502)
+        
+
+# ============================= LAP PERFORMANCE =============================
+
+@require_GET
+def analytics_lap_performance(request):
+
+    session_key = request.GET.get("session_key")
+    driver_number = request.GET.get("driver_number")
+
+    try:
+        session_key = int(session_key)
+        driver_number = int(driver_number)
+
+        # Retrieve all recorded laps for the selected driver and session.
+        laps = openf1_get("laps", {
+            "session_key": session_key,
+            "driver_number": driver_number
+        })
+
+        # Keep records with a valid lap number.
+        valid_laps = [
+            lap for lap in laps
+            if lap.get("lap_number") is not None
+        ]
+
+        # Sort laps in ascending order.
+        valid_laps.sort(
+            key=lambda lap: lap.get("lap_number", 0)
+        )
+
+        if not valid_laps:
+            return JsonResponse({
+                "error": "No lap timing data is available for this driver."
+            }, status=404)
+
+        return JsonResponse({
+            "lap_count": len(valid_laps),
+
+            "laps": [
+                {
+                    "lap_number": lap.get("lap_number"),
+                    "lap_duration": lap.get("lap_duration"),
+                    "sector_1": lap.get("duration_sector_1"),
+                    "sector_2": lap.get("duration_sector_2"),
+                    "sector_3": lap.get("duration_sector_3"),
+                }
+                for lap in valid_laps
+            ]
+        })
+
+    except (ValueError, TypeError):
+        return JsonResponse({
+            "error": "Invalid session or driver selection."
+        }, status=400)
+
+    except Exception:
+        return JsonResponse({
+            "error": "Unable to retrieve lap timing data from OpenF1."
+        }, status=502)
+
+
+# ============================= TYRE STINT ANALYSIS =============================
+
+@require_GET
+def analytics_tyre_stints(request):
+
+    session_key = request.GET.get("session_key")
+    driver_number = request.GET.get("driver_number")
+
+    try:
+        session_key = int(session_key)
+        driver_number = int(driver_number)
+
+        # Retrieve recorded tyre stint information.
+        stints = openf1_get("stints", {
+            "session_key": session_key,
+            "driver_number": driver_number
+        })
+
+        # Sort stints by stint number.
+        stints.sort(
+            key=lambda stint: stint.get("stint_number") or 0
+        )
+
+        if not stints:
+            return JsonResponse({
+                "error": "No tyre stint information is available for this driver."
+            }, status=404)
+
+        tyre_data = []
+
+        for stint in stints:
+
+            lap_start = stint.get("lap_start")
+            lap_end = stint.get("lap_end")
+
+            # Calculate the number of laps in this stint.
+            lap_count = None
+
+            if lap_start is not None and lap_end is not None:
+                lap_count = max(0, lap_end - lap_start + 1)
+
+            tyre_data.append({
+                "stint_number": stint.get("stint_number"),
+                "compound": stint.get("compound"),
+                "lap_start": lap_start,
+                "lap_end": lap_end,
+                "lap_count": lap_count,
+                "tyre_age_at_start": stint.get("tyre_age_at_start")
+            })
+
+        return JsonResponse({
+            "stint_count": len(tyre_data),
+            "stints": tyre_data
+        })
+
+    except (ValueError, TypeError):
+        return JsonResponse({
+            "error": "Invalid session or driver selection."
+        }, status=400)
+
+    except Exception:
+        return JsonResponse({
+            "error": "Unable to retrieve tyre stint data from OpenF1."
+        }, status=502)  
+
+# ============================= LOGIN =================================
+
 def login_view(request):
 
     if request.user.is_authenticated:

@@ -1,0 +1,387 @@
+
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}F1 Historical Telemetry | F1 Racing & Analytics{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'f1app/css/analytics.css' %}">
+{% endblock %}
+
+{% block content %}
+
+<main class="analytics-page">
+
+    <!-- PAGE HEADER -->
+    <section class="analytics-header">
+        <div class="analytics-heading-copy">
+            <span class="section-label">PERFORMANCE CENTRE / TELEMETRY</span>
+            <h1>F1 CAR <span>TELEMETRY</span></h1>
+            <p>Explore recorded Formula 1 session data, lap performance and car behaviour.</p>
+        </div>
+
+        <div class="data-source-status">
+            <span class="status-indicator"></span>
+            <div>
+                <strong>HISTORICAL DATA</strong>
+                <small>OpenF1 integration pending</small>
+            </div>
+        </div>
+    </section>
+
+    <!-- SESSION FILTERS -->
+    <section class="telemetry-filter-section">
+        <div class="analytics-section-heading">
+            <div>
+                <span class="section-kicker">DATA SELECTION</span>
+                <h2>SELECT A SESSION</h2>
+            </div>
+            <span class="section-meta">FILTERS WILL BE ENABLED AFTER API CONNECTION</span>
+        </div>
+
+        <div class="telemetry-filters">
+            <div class="filter-field">
+                <label for="telemetry-season">SEASON</label>
+                <select id="telemetry-season" disabled>
+                    <option selected>Waiting for data</option>
+                </select>
+            </div>
+
+            <div class="filter-field">
+                <label for="telemetry-grand-prix">GRAND PRIX</label>
+                <select id="telemetry-grand-prix" disabled>
+                    <option selected>Select a season first</option>
+                </select>
+            </div>
+
+            <div class="filter-field">
+                <label for="telemetry-session">SESSION</label>
+                <select id="telemetry-session" disabled>
+                    <option selected>Select a Grand Prix first</option>
+                </select>
+            </div>
+
+            <div class="filter-field">
+                <label for="telemetry-driver">DRIVER</label>
+                <select id="telemetry-driver" disabled>
+                    <option selected>Select a session first</option>
+                </select>
+            </div>
+        </div>
+
+        <p class="filter-note">
+            Historical telemetry will be loaded from recorded sessions. No simulated values are displayed.
+        </p>
+    </section>
+
+    <!-- SESSION SUMMARY -->
+    <section class="telemetry-section">
+        <div class="analytics-section-heading">
+            <div>
+                <span class="section-kicker">SESSION INFORMATION</span>
+                <h2>SESSION OVERVIEW</h2>
+            </div>
+            <span class="section-meta">AWAITING SESSION SELECTION</span>
+        </div>
+
+        <div class="session-overview-grid">
+            <article class="session-info-card">
+                <span>GRAND PRIX</span>
+                <strong class="placeholder-value">--</strong>
+                <small>Selected event</small>
+            </article>
+
+            <article class="session-info-card">
+                <span>SESSION TYPE</span>
+                <strong class="placeholder-value">--</strong>
+                <small>Practice / Qualifying / Race</small>
+            </article>
+
+            <article class="session-info-card">
+                <span>DRIVER</span>
+                <strong class="placeholder-value">--</strong>
+                <small>Selected driver</small>
+            </article>
+
+            <article class="session-info-card">
+                <span>RECORDED LAPS</span>
+                <strong class="placeholder-value">--</strong>
+                <small>Available lap data</small>
+            </article>
+        </div>
+    </section>
+
+    <!-- TELEMETRY METRICS -->
+    <section class="telemetry-section">
+        <div class="analytics-section-heading">
+            <div>
+                <span class="section-kicker">CAR DATA</span>
+                <h2>TELEMETRY METRICS</h2>
+            </div>
+            <span class="section-meta">RECORDED VALUES</span>
+        </div>
+
+        <div class="telemetry-metrics-grid">
+            <article class="metric-card metric-speed">
+                <div class="metric-card-top">
+                    <span>SPEED</span>
+                    <span class="metric-unit">KM/H</span>
+                </div>
+                <strong>--</strong>
+                <small>Vehicle speed</small>
+            </article>
+
+            <article class="metric-card">
+                <div class="metric-card-top">
+                    <span>RPM</span>
+                    <span class="metric-unit">RPM</span>
+                </div>
+                <strong>--</strong>
+                <small>Engine revolutions</small>
+            </article>
+
+            <article class="metric-card">
+                <div class="metric-card-top">
+                    <span>GEAR</span>
+                    <span class="metric-unit">GEAR</span>
+                </div>
+                <strong>--</strong>
+                <small>Selected gear</small>
+            </article>
+
+            <article class="metric-card metric-throttle">
+                <div class="metric-card-top">
+                    <span>THROTTLE</span>
+                    <span class="metric-unit">%</span>
+                </div>
+                <strong>--</strong>
+                <small>Throttle application</small>
+            </article>
+
+            <article class="metric-card metric-brake">
+                <div class="metric-card-top">
+                    <span>BRAKE</span>
+                    <span class="metric-unit">ON / OFF</span>
+                </div>
+                <strong>--</strong>
+                <small>Brake status</small>
+            </article>
+
+            <article class="metric-card">
+                <div class="metric-card-top">
+                    <span>DRS</span>
+                    <span class="metric-unit">STATUS</span>
+                </div>
+                <strong>--</strong>
+                <small>Drag reduction system</small>
+            </article>
+        </div>
+    </section>
+
+    <!-- TELEMETRY GRAPH -->
+    <section class="telemetry-section">
+        <div class="analytics-section-heading">
+            <div>
+                <span class="section-kicker">LAP ANALYSIS</span>
+                <h2>TELEMETRY COMPARISON</h2>
+            </div>
+            <span class="section-meta">DISTANCE / TIME SERIES</span>
+        </div>
+
+        <div class="telemetry-panel">
+            <div class="panel-heading">
+                <div>
+                    <h3>Car data trace</h3>
+                    <p>Compare speed, throttle, brake and RPM across a recorded lap.</p>
+                </div>
+                <span class="panel-tag">NO SESSION LOADED</span>
+            </div>
+
+            <div class="chart-placeholder telemetry-chart-container">
+                <div class="chart-placeholder-content" id="telemetry-chart-empty">
+                    <span class="placeholder-icon">⌁</span>
+                    <strong>Telemetry graph will appear here</strong>
+                    <p>Select a season, Grand Prix, session and driver to load recorded lap data.</p>
+                </div>
+
+                <canvas
+                    id="telemetry-chart"
+                    class="telemetry-chart"
+                    width="1200"
+                    height="560"
+                    role="img"
+                    aria-label="Recorded speed, RPM, throttle and brake telemetry across one lap"
+                    hidden>
+                </canvas>
+            </div>
+        </div>
+    </section>
+
+    <!-- TRACK MAP AND LAP DETAILS -->
+    <section class="telemetry-detail-grid telemetry-section">
+
+        <!-- TRACK MAP -->
+        <div class="telemetry-panel track-panel">
+            <div class="panel-heading">
+                <div>
+                    <h3>Track map</h3>
+                    <p>Recorded lap position and circuit layout.</p>
+                </div>
+                <span class="panel-tag">NO DATA</span>
+            </div>
+
+            <div class="track-placeholder track-map-container">
+
+                <div class="chart-placeholder-content" id="track-map-empty">
+                    <span class="placeholder-icon">◎</span>
+                    <strong>Track map unavailable</strong>
+                    <p>
+                        Track position data will appear when available
+                        for the selected session.
+                    </p>
+                </div>
+
+                <canvas
+                    id="track-map-canvas"
+                    width="1000"
+                    height="650"
+                    aria-label="Recorded Formula 1 circuit track map"
+                    hidden>
+                </canvas>
+
+            </div>
+        </div>
+
+        <!-- LAP PERFORMANCE -->        
+        <div class="telemetry-panel lap-panel">
+            <div class="panel-heading">
+                <div>
+                    <h3>Lap performance</h3>
+                    <p>Lap times and sector breakdown.</p>
+                </div>
+                <span class="panel-tag">NO DATA</span>
+            </div>
+
+            <div class="table-wrapper">
+                <table class="telemetry-table">
+                    <thead>
+                        <tr>
+                            <th>LAP</th>
+                            <th>LAP TIME</th>
+                            <th>SECTOR 1</th>
+                            <th>SECTOR 2</th>
+                            <th>SECTOR 3</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="lap-performance-body">
+                        <tr>
+                            <td colspan="5" class="empty-state">
+                                Lap and sector data will appear after a driver is selected.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- LAP PAGINATION -->
+            <div class="lap-pagination" id="lap-pagination" hidden>
+
+                <button
+                    type="button"
+                    class="pagination-arrow"
+                    id="lap-prev"
+                    aria-label="Previous page"
+                    title="Previous page"
+                    disabled>
+                    &#10094;
+                </button>
+
+                <span class="pagination-info" id="lap-page-info">
+                    PAGE 1 OF 1
+                </span>
+
+                <button
+                    type="button"
+                    class="pagination-arrow"
+                    id="lap-next"
+                    aria-label="Next page"
+                    title="Next page"
+                    disabled>
+                    &#10095;
+                </button>
+
+            </div>
+        </div>
+
+
+    </section>
+    
+    <!-- TYRE STINTS -->
+    <section class="telemetry-section">
+
+        <div class="analytics-section-heading">
+            <div>
+                <span class="section-kicker">RACE STRATEGY</span>
+                <h2>TYRE STINT ANALYSIS</h2>
+            </div>
+
+            <span class="section-meta">COMPOUND / LAP RANGE</span>
+        </div>
+
+        <div class="telemetry-panel tyre-panel">
+
+            <div class="panel-heading">
+                <div>
+                    <h3>Tyre strategy</h3>
+                    <p>Recorded tyre compounds and stint durations.</p>
+                </div>
+
+                <span class="panel-tag" id="tyre-stint-status">
+                    NO DATA
+                </span>
+            </div>
+
+            <div class="tyre-stint-content" id="tyre-stint-content">
+
+                <div class="chart-placeholder-content" id="tyre-stint-empty">
+                    <span class="placeholder-icon">◉</span>
+
+                    <strong>Tyre stint information will appear here</strong>
+
+                    <p>
+                        Select a driver to load recorded tyre compound
+                        and stint information.
+                    </p>
+                </div>
+
+            </div>
+
+            <!-- TYRE STRATEGY TIMELINE -->
+            <div class="tyre-timeline-section">
+
+                <div class="tyre-timeline-heading">
+                    <h3>Race tyre strategy timeline</h3>
+                    <span>STINT / LAP DISTRIBUTION</span>
+                </div>
+
+                <div id="tyre-stint-timeline" class="tyre-stint-timeline">
+                    <p class="timeline-empty">
+                        Timeline will appear after tyre data is loaded.
+                    </p>
+                </div>
+
+            </div>
+
+        </div>
+
+    </section>
+
+
+</main>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'f1app/js/analytics.js' %}"></script>
+{% endblock %}
