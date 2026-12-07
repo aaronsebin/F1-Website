@@ -373,12 +373,14 @@ def standings(request):
 
 # ============================= ANALYTICS =============================
 
+@login_required(login_url='login')
 def analytics(request):
     return render(request, "pages/analytics.html")
 
 
 # ============================= OPENF1 API =============================
 
+@login_required(login_url='login')
 @require_GET
 def analytics_seasons(request):
 
@@ -392,7 +394,7 @@ def analytics_seasons(request):
         "seasons": seasons
     })
 
-
+@login_required(login_url='login')
 @require_GET
 def analytics_meetings(request):
 
@@ -437,7 +439,7 @@ def analytics_meetings(request):
             status=502
         )
 
-
+@login_required(login_url='login')
 @require_GET
 def analytics_sessions(request):
 
@@ -479,7 +481,7 @@ def analytics_sessions(request):
             status=502
         )
 
-
+@login_required(login_url='login')
 @require_GET
 def analytics_drivers(request):
 
@@ -522,7 +524,7 @@ def analytics_drivers(request):
             status=502
         )
 
-
+@login_required(login_url='login')
 @require_GET
 def analytics_telemetry(request):
     session_key = request.GET.get("session_key")
@@ -625,7 +627,7 @@ def analytics_telemetry(request):
             "error": "Unable to retrieve telemetry from OpenF1."
         }, status=502)
 
-
+@login_required(login_url='login')
 @require_GET
 def analytics_track_location(request):
     session_key = request.GET.get("session_key")
@@ -723,6 +725,7 @@ def analytics_track_location(request):
 
 # ============================= LAP PERFORMANCE =============================
 
+@login_required(login_url='login')
 @require_GET
 def analytics_lap_performance(request):
 
@@ -783,6 +786,7 @@ def analytics_lap_performance(request):
 
 # ============================= TYRE STINT ANALYSIS =============================
 
+@login_required(login_url='login')
 @require_GET
 def analytics_tyre_stints(request):
 
